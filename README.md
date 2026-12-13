@@ -71,7 +71,7 @@ python tools/alp.py run demos/02_dice.py
 ## 固件备份与恢复
 
 - 出厂整片镜像：`backup/alphapi-zero-factory-full-4MB-20261213.bin`（4 MB，SHA256 见 `backup/SHA256SUMS.txt`）。
-  这个 .bin **不进 Git**（见 `.gitignore`），只在本机保存；换机器前请手动拷贝。
+  已随仓库提交，换电脑 clone 下来就有，不怕本地误删。
 - 恢复：
 
   ```bash

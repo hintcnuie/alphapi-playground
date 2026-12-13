@@ -1,10 +1,6 @@
 # macOS
 .DS_Store
 
-# 固件整片镜像（体积大，本地保留，不进 Git；恢复方法见 README）
-backup/*.bin
-backup/*.img
-
 # Python
 __pycache__/
 *.pyc

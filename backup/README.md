@@ -33,7 +33,7 @@ esptool --port /dev/cu.usbmodemAlphaPi2 --chip esp32c3 \
 
 ## 注意
 
-* 仓库里**不包含**这个 .bin（4 MB 二进制，已写入 `.gitignore`），只在本机 `backup/` 保留。
-  换机器/重装系统前请先把 `backup/` 整个目录另行拷贝一份。
+* 这个 .bin（4 MB）**也已经提交进仓库**，clone 下来就有一份，不再依赖本机文件。
+  恢复出厂前建议先核对一遍 SHA256（`shasum -a 256 -c SHA256SUMS.txt`）。
 * `phy_init` 区含本板射频校准数据，不要只刷 app 区就以为“恢复原厂”——
   要恢复就用整片镜像。
