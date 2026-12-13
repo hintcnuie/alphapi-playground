@@ -62,12 +62,20 @@ python tools/alp.py reset               # 软重启，回到出厂程序
 | `demos/04_tilt.py` | 倾斜板子，幻彩灯整体变色 + 点阵显示倾角等级 | 加速度计 → RGB |
 | `demos/05_keys.py` | 按 A/B/C，点阵显示按下的键名 | 按键状态 |
 | `demos/06_voice.py` | 播自己合成的中文语音，点阵同步滚字 | 自制语音包 + `play()` |
+| `demos/07_three_actions.py` | 摇一摇/挥挥手/翻个面，各说一句话 | 加速度计 + 红外 + 语音 |
 
 跑法（每个演示默认跑 60 秒后自动收尾，想一直跑就把文件末尾 `run()` 改成 `run(None)`）：
 
 ```bash
 python tools/alp.py run demos/02_dice.py
 ```
+
+## 按键 A/B/C 的一个实测结论
+
+这块板子的 A/B/C **在应用层读不到**：出厂 `ht_main.py` 里 `getStatus('1')` 是"放录音"、`getStatus('2')` 是"录音"，
+键事件被协处理器留在自己手里。实测直接读 GPIO10/1/3（含加上拉）恒为 0，`status_list` 前九位与
+`pa/pb/pc_last_status` 按压时也没变化。要做"按键控制"，只能用摇一摇/红外挥手/翻转这类传感器动作代替
+（见 `demos/07_three_actions.py`）。
 
 ## 自制语音（板子会说话）
 
