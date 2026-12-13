@@ -210,6 +210,7 @@ def main() -> None:
     ap.add_argument("cmd", choices=["ls", "run", "put", "get", "reset", "repl"])
     ap.add_argument("arg1", nargs="?")
     ap.add_argument("arg2", nargs="?")
+    ap.add_argument("--wait", type=float, default=3.0, help="run 之后读多少秒输出")
     ap.add_argument("--port")
     args = ap.parse_args()
 
@@ -224,7 +225,7 @@ def main() -> None:
         if args.cmd == "ls":
             print(b.ls())
         elif args.cmd == "run":
-            print(b.run_file(args.arg1, wait=3.0))
+            print(b.run_file(args.arg1, wait=args.wait))
         elif args.cmd == "put":
             b.put(args.arg1, args.arg2)
         elif args.cmd == "get":
