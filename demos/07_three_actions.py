@@ -65,6 +65,10 @@ def play_one(action):
         except StopIteration:
             pass
         controlBoard.Update()
+    try:
+        controlBoard.stopPlay()      # 每段播完立刻收尾，别让协处理器挂着半截任务
+    except Exception:
+        pass
 
 
 def accel():
