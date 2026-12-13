@@ -19,7 +19,7 @@
 | 协处理器 | 走 UART1（GPIO8/9，460800），负责放音、录音、点阵 |
 
 细节、引脚、API 速查、分区表都在 [`docs/01-设备探查报告.md`](docs/01-设备探查报告.md)；
-`alp.py` 怎么用、`ls` 的输出怎么读，看 [`docs/02-小学生的上板说明书.md`](docs/02-小学生的上板说明书.md)；
+从"什么是单片机"一路讲到 07 演示怎么跑起来（小学生可读），看 [`docs/02-小学生的上板说明书.md`](docs/02-小学生的上板说明书.md)；只想查 `alp.py` 的命令，直接看第 5 节；
 **所有踩过的坑（现象→真因→解法）整理在 [`docs/03-调试踩坑记录.md`](docs/03-调试踩坑记录.md)**，
 对应的 GitHub Issue 见 [Issues](https://github.com/hintcnuie/alphapi-playground/issues)。
 
