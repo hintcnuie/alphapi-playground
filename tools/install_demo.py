@@ -37,6 +37,13 @@ def install(demo_rel: str = "demos/07_three_actions.py") -> None:
     b = Board()
     try:
         b.enter_repl()
+        if 'ALIVE' not in b.exec_line("print('ALIVE')", 1.5):
+            sys.exit(
+                "板子没应答：多半是开机演示正在跑（或已锁死）。\n"
+                "第一次装/板子在跑演示时，请改成：\n"
+                "  1) 拔插 USB-C\n"
+                "  2) 立刻运行 python tools/deploy.py（它会抢 REPL 并一步装好）"
+            )
         if not b.put(demo, "demo07.py"):
             sys.exit("演示脚本上传校验失败")
         # main.py 只有几行，直接用写文件的方式，省得 base64
@@ -56,6 +63,8 @@ def restore() -> None:
     b = Board()
     try:
         b.enter_repl()
+        if 'ALIVE' not in b.exec_line("print('ALIVE')", 1.5):
+            sys.exit("板子没应答，先拔插 USB-C，再运行 python tools/recover.py 抢救")
         if not b.put(main_py, "main.py"):
             sys.exit("出厂 main.py 回写失败")
         b.run_code(
