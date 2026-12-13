@@ -64,11 +64,19 @@ python tools/alp.py reset               # 软重启，回到出厂程序
 | `demos/06_voice.py` | 播自己合成的中文语音，点阵同步滚字 | 自制语音包 + `play()` |
 | `demos/07_three_actions.py` | 摇一摇/挥挥手/翻个面，各说一句话 | 加速度计 + 红外 + 语音 |
 
-跑法（每个演示默认跑 60 秒后自动收尾，想一直跑就把文件末尾 `run()` 改成 `run(None)`）：
+两种跑法：
 
 ```bash
-python tools/alp.py run demos/02_dice.py
+./run.sh demos/07_three_actions.py     # ① 电脑上跑（Ctrl-C 结束，板子不受影响）
+python tools/install_demo.py            # ② 装进板子当开机程序，插上电就自己跑
+python tools/install_demo.py --restore  #    玩完还原成核桃出厂程序
 ```
+
+`run.sh` 会自动用 `alphapi` 这个 conda 环境的解释器，不用先 activate。
+
+**07 的三个动作**（这块板子的按键和红外都读不到，只能用体感）：
+摇一摇 → HELLO 第一句；往一边倾斜并停住 → FRIEND 第二句；翻个面屏幕朝下 → GREAT 第三句。
+做完记得摆回平放，脚本才认下一个动作。
 
 ## 按键 A/B/C 的一个实测结论
 
@@ -109,6 +117,11 @@ python tools/make_voice.py "太棒啦" great --voice girl_real --upload        #
 
 ## 已知坑
 
+- `sensor.Update()` **别调**：会把加速度计 I2C 总线搞死（之后所有 `Update()` 报 `OSError ENODEV`），
+  只能 Ctrl-D 软重启恢复。红外挥手在这块板上因此也不可用（见上一节）。
+- 读加速度别用 `GetAcceleration()`（一轴一次走串口，十几赫兹，摇动峰值会漏），
+  直接读 `controlBoard.status_list[9:12]`（`Update()` 刷好的缓存，接近 200 Hz）。
+- 上传文件后一定要校验字节数+校验和；不校验会出现"文件在、内容空"的假上传（`alp.py put` 已内置）。
 - `mpremote` 不可用（会把这套固件打进 Guru Meditation），用 `tools/alp.py`。
 - `esptool` 读/写 flash 后板子会停在下载模式且软件叫不回来；回写一次同字节 app 镜像或拔插 USB 即可。
 - 别删文件系统里的 `testok`，`boot.py` 开机要检查它。

@@ -1,14 +1,20 @@
-# 07 三种动作，说三句话（点阵同步滚字）
+# 07 三个动作，说三句话（点阵同步滚字）
 #
-# 为什么不是按 A/B/C？
-#   实测这块板子的 A/B/C 三个键被协处理器自己接管了（出厂 ht_main.py 里
-#   getStatus('1')=放录音、getStatus('2')=录音），按键事件不会上报给跑我们代码的
-#   ESP32，status_list 前九位和 pa/pb/pc_last_status 在按压时全是 0。
-#   所以这里改用三个"身体动作"，小学生一学就会：
-#     摇一摇   -> hello.dat  （HELLO）
-#     挥挥手   -> friend.dat （FRIEND，红外被挡）
-#     翻个面   -> great.dat  （GREAT，屏幕朝下）
-#   如果哪天换到按键可用的固件，下面的 KEY_MAP 会自动生效。
+# 这块板子上"读不到"的东西（都实测过，不用再试）：
+#   * A/B/C 三个键：被协处理器私有化（出厂 ht_main.py 里 getStatus('1')=放录音、
+#     getStatus('2')=录音），键事件不上报；GPIO10/1/3（含加上拉）恒为 0，
+#     status_list 前九位、pa/pb/pc_last_status 按压时也都不变。
+#   * 红外"挥手"：read_infrared_sensor 六个口，只有 2/6 恒为 1（空口上拉），
+#     出厂代码用的 4 号口恒为 0，手掌捂住也不变；ADC 1/2 号脚读数与遮挡无关。
+#   * sensor.Update()：会把加速度计总线搞崩（OSError ENODEV），千万别调。
+#
+# 所以换成三个"体感动作"，小学生一学就会：
+#   摇一摇      -> hello.dat  （HELLO）
+#   倾斜（保持） -> friend.dat （FRIEND）
+#   翻个面      -> great.dat  （GREAT，屏幕朝下）
+#
+# 灵敏度关键：加速度别用 GetAcceleration()（一轴一次走串口，太慢，峰值会被漏掉），
+# 直接读 controlBoard.status_list[9:12]——Update() 已刷新好的 x/y/z 缓存，接近 200 Hz。
 #
 # 前置：语音文件先在电脑上合成并上传
 #   python tools/make_voice.py "你好，我是AlphaPi小板子" hello --voice boy_hero --upload
@@ -19,21 +25,19 @@
 import os
 import time
 import controlBoard
-import sensor
 from basic import DataStruct
 
 RATE = 22050
 HEAD = 46
 
-# 动作 -> (点阵滚的字, 语音文件)
+SHAKE_STEP = 600      # 摇一摇：一次采样的三轴变化量（调大更迟钝）
+
 TRACKS = {
     'SHAKE': ('HELLO', 'hello.dat'),
-    'WAVE': ('FRIEND', 'friend.dat'),
+    'TILT': ('FRIEND', 'friend.dat'),
     'FLIP': ('GREAT', 'great.dat'),
 }
-
-# 兼容分支：万一固件把键事件上报了，'1'/'2'/'3' 当 A/B/C 用
-KEY_MAP = {'1': 'SHAKE', '2': 'WAVE', '3': 'FLIP'}
+KEY_MAP = {'1': 'SHAKE', '2': 'TILT', '3': 'FLIP'}   # 兼容分支，本固件不生效
 
 
 def clip_ms(name):
@@ -48,6 +52,7 @@ def clip_ms(name):
 def play_one(action):
     text, voice = TRACKS[action]
     ms = clip_ms(voice)
+    print('TRIG', action, text)
     if ms:
         controlBoard.play(voice)
     else:
@@ -62,22 +67,22 @@ def play_one(action):
         controlBoard.Update()
 
 
-def ax(i):
-    try:
-        return controlBoard.GetAcceleration(i)
-    except Exception:
-        return controlBoard.GetAcceleration(DataStruct(str(i)))
+def accel():
+    """读 Update() 刷新好的加速度缓存（本地变量，快）。"""
+    controlBoard.Update()
+    sl = controlBoard.status_list
+    return sl[9], sl[10], sl[11]
 
 
-def baseline(n=12):
-    xs, ys, zs = [], [], []
+def baseline(n=10):
+    xs = ys = zs = 0
     for _ in range(n):
-        controlBoard.Update()
-        xs.append(ax(0))
-        ys.append(ax(1))
-        zs.append(ax(2))
-        time.sleep_ms(40)
-    return sum(xs) // n, sum(ys) // n, sum(zs) // n
+        x, y, z = accel()
+        xs += x
+        ys += y
+        zs += z
+        time.sleep_ms(20)
+    return xs // n, ys // n, zs // n
 
 
 def key_hit():
@@ -90,41 +95,53 @@ def key_hit():
     return None
 
 
-def run(seconds=60):
-    bx, by, bz = baseline()
-    print('基线', bx, by, bz)
+def pose_of(x, y, z):
+    """按重力方向判断姿态：屏幕朝下 / 侧倾 / 正立（约 875 ≈ 1g）。"""
+    if z > 600:
+        return 'FLIP'
+    if abs(x) > 420 or abs(y) > 420:
+        return 'TILT'
+    return 'UP'
+
+
+def run(seconds=150):
+    px, py, pz = accel()
+    still_since = time.ticks_ms()
+    last_pose = pose_of(px, py, pz)      # 以启动时的姿态为起点，开局不乱叫
+    moving = 0
+    print('基线', px, py, pz, last_pose)
     end = time.ticks_add(time.ticks_ms(), seconds * 1000)
     while time.ticks_diff(end, time.ticks_ms()) > 0:
-        controlBoard.Update()
+        x, y, z = accel()
+        step = abs(x - px) + abs(y - py) + abs(z - pz)
+        px, py, pz = x, y, z
 
-        action = key_hit()
-        if action:
-            play_one(action)
-            continue
-
-        x, y, z = ax(0), ax(1), ax(2)
-
-        # 翻个面：z 轴整个翻过去（相对基线反差很大）
-        if z - bz > 900 or bz - z > 900:
-            play_one('FLIP')
-            bx, by, bz = baseline(6)
-            continue
-
-        # 摇一摇：三轴抖动加起来很大
-        if abs(x - bx) + abs(y - by) + abs(z - bz) > 1100:
+        # 1) 摇一摇：看"变化有多快"，要连续两拍大幅抖动，慢慢翻转够不着
+        if step > 600:
+            moving += 1
+        else:
+            moving = 0
+        if moving >= 2:
             play_one('SHAKE')
-            bx, by, bz = baseline(6)
+            moving = 0
+            px, py, pz = accel()
+            still_since = time.ticks_ms()
             continue
 
-        # 挥挥手：红外被挡住
-        try:
-            if sensor.read_infrared_sensor(DataStruct('4')) == 1:
-                play_one('WAVE')
-                time.sleep_ms(800)
-                bx, by, bz = baseline(6)
-                continue
-        except Exception:
-            pass
+        # 2) 倾斜 / 翻面：看"停稳之后的姿态"，静止保持一会儿才算数
+        if step < 90:
+            if time.ticks_diff(time.ticks_ms(), still_since) > 300:
+                p = pose_of(x, y, z)
+                if p != last_pose:
+                    print('POSE', p, x, y, z)
+                    last_pose = p
+                    if p != 'UP':
+                        play_one(p)
+                        px, py, pz = accel()
+                        still_since = time.ticks_ms()
+                        continue
+        else:
+            still_since = time.ticks_ms()
 
     controlBoard.clearPoints()
 
