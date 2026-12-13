@@ -71,15 +71,20 @@ python tools/alp.py run demos/02_dice.py
 
 ## 自制语音（板子会说话）
 
-板载 `*.dat` 就是 **22050 Hz / 8 bit / 单声道 WAV**，没有私有编码，所以可以让它念任意短句：
+板载 `*.dat` 就是 **22050 Hz / 8 bit / 单声道 WAV**，没有私有编码，所以可以让它念任意短句。
+合成走**本机 TTS Gateway**（`http://127.0.0.1:8080`，IndexTTS 真人童声），不是机械朗读：
 
 ```bash
-python tools/make_voice.py "你好，我是 AlphaPi 小板子" hello --upload   # 合成 + 传到板子
-python tools/make_voice.py --list-voices                                 # 看有哪些中文音色
+python tools/make_voice.py --list-voices                                  # 看有哪些音色
+python tools/make_voice.py "你好，我是AlphaPi小板子" hello --voice boy_hero --upload
+python tools/make_voice.py "太棒啦" great --voice girl_real --upload        # girl_real=真人小女孩
 ```
 
-代码里播放就一句：`controlBoard.play('hello.dat')`（异步，靠 `controlBoard.Update()` 推着走）。
-`voice/` 里放了三个已合成的样音，`demos/06_voice.py` 会用它们。
+- `--speed 0.85` 放慢语速；`--engine say` 切成 macOS `say` 离线兜底（网关没开时用）。
+- 脚本会自动转成 22050 Hz / 8 bit / 单声道，并拼出厂同款 46 字节 WAV 头。
+- `--upload` 会**校验字节数和校验和**，不该再出现"文件在、却是空的"这种假上传。
+- 代码里播放就一句：`controlBoard.play('hello.dat')`（异步，靠 `controlBoard.Update()` 推着走）。
+  时长 = (文件大小 − 46) / 22050 秒，`demos/06_voice.py` 用它来对齐滚字节奏。
 
 ## 固件备份与恢复
 

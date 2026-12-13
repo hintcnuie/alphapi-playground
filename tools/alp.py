@@ -124,15 +124,52 @@ class Board:
             "import os;print([(n,os.stat(n)[6]) for n in sorted(os.listdir())])", 1.5
         )
 
-    def put(self, local: str, remote: str | None = None, chunk: int = 384) -> None:
+    def remote_sum(self, remote: str) -> tuple[int, int] | None:
+        """板上算文件字节数 + 校验和（sum of bytes），用来证明真的写全了。"""
+        import re
+
+        code = (
+            "f=open(%r,'rb')\n"
+            "n=0\n"
+            "s=0\n"
+            "while True:\n"
+            "    b=f.read(4096)\n"
+            "    if not b: break\n"
+            "    n+=len(b)\n"
+            "    s=(s+sum(b))&0xffffffff\n"
+            "f.close()\n"
+            "print('CHK',n,s)" % remote
+        )
+        resp = self.run_code(code, 2.0)
+        m = re.search(r"CHK (\d+) (\d+)", resp)
+        return (int(m.group(1)), int(m.group(2))) if m else None
+
+    def put(
+        self,
+        local: str,
+        remote: str | None = None,
+        chunk: int = 384,
+        attempts: int = 3,
+    ) -> bool:
+        """分块写入板上文件，写完必须校验字节数与校验和（不校验就会静默写空）。"""
         remote = remote or os.path.basename(local)
         raw = open(local, "rb").read()
+        expect = (len(raw), sum(raw) & 0xFFFFFFFF)
         b64 = base64.b64encode(raw).decode()
-        self.run_code(f"f=open({remote!r},'wb')", 0.6)
-        for i in range(0, len(b64), chunk):
-            part = b64[i : i + chunk]
-            self.exec_line(f"f.write(__import__('ubinascii').a2b_base64('{part}'))", 0.35)
-        self.run_code("f.close();print('put ok', %r)" % remote, 1.0)
+        for attempt in range(1, attempts + 1):
+            self.run_code(f"f=open({remote!r},'wb')", 0.6)
+            for i in range(0, len(b64), chunk):
+                part = b64[i : i + chunk]
+                self.exec_line(
+                    f"f.write(__import__('ubinascii').a2b_base64('{part}'))", 0.35
+                )
+            self.run_code("f.close()\nprint('closed')", 1.0)
+            got = self.remote_sum(remote)
+            if got == expect:
+                print(f"put {remote}: {expect[0]} 字节，校验通过")
+                return True
+            print(f"put {remote}: 第 {attempt} 次校验不符（板上 {got}，应为 {expect}），重传")
+        return False
 
     def get(self, remote: str, local: str) -> None:
         """按 512 字节分块 base64 取回。"""
