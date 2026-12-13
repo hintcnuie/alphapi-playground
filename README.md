@@ -61,12 +61,25 @@ python tools/alp.py reset               # 软重启，回到出厂程序
 | `demos/03_doorbell.py` | 手在板前挥一下，滚字 HELLO/WELCOME 并播报 | 红外传感器 |
 | `demos/04_tilt.py` | 倾斜板子，幻彩灯整体变色 + 点阵显示倾角等级 | 加速度计 → RGB |
 | `demos/05_keys.py` | 按 A/B/C，点阵显示按下的键名 | 按键状态 |
+| `demos/06_voice.py` | 播自己合成的中文语音，点阵同步滚字 | 自制语音包 + `play()` |
 
 跑法（每个演示默认跑 60 秒后自动收尾，想一直跑就把文件末尾 `run()` 改成 `run(None)`）：
 
 ```bash
 python tools/alp.py run demos/02_dice.py
 ```
+
+## 自制语音（板子会说话）
+
+板载 `*.dat` 就是 **22050 Hz / 8 bit / 单声道 WAV**，没有私有编码，所以可以让它念任意短句：
+
+```bash
+python tools/make_voice.py "你好，我是 AlphaPi 小板子" hello --upload   # 合成 + 传到板子
+python tools/make_voice.py --list-voices                                 # 看有哪些中文音色
+```
+
+代码里播放就一句：`controlBoard.play('hello.dat')`（异步，靠 `controlBoard.Update()` 推着走）。
+`voice/` 里放了三个已合成的样音，`demos/06_voice.py` 会用它们。
 
 ## 固件备份与恢复
 
