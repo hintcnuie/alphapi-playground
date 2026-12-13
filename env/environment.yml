@@ -1,0 +1,11 @@
+name: alphapi
+# 本仓库专用环境：只放"跟板子通信"用的主机侧工具，别把项目依赖塞进来
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - esptool==5.7.0      # 读写 ESP32-C3 flash（备份/恢复固件）
+      - pyserial==3.5       # 串口 REPL 交互
+      # mpremote==1.29.0    # 本板固件不兼容 raw REPL，用 tools/alp.py 代替，装了也没用
